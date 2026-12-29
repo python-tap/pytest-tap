@@ -36,6 +36,43 @@ def test_stream_simple_flag(testdir, sample_test_file):
     )
 
 
+def test_stream_failed_comparison(testdir):
+    """Report the actual comparison instead of an internal error (issue #98)."""
+    testdir.makepyfile(
+        """
+        def test_fail():
+            left = [1]
+            right = {2}
+            assert left == right
+        """
+    )
+    result = testdir.runpytest_subprocess("--tap", "--color=no")
+
+    assert result.ret == 1
+    result.stdout.re_match_lines([r"# E\s+assert \[1\] == \{2\}"])
+
+
+def test_stream_silences_terminal_output(testdir):
+    """Setup details and terminal summary hooks must not pollute TAP."""
+    testdir.makeconftest(
+        """
+        def pytest_terminal_summary(terminalreporter):
+            print("extra summary")
+        """
+    )
+    testdir.makepyfile("def test_ok(): pass")
+    result = testdir.runpytest_subprocess("--tap", "--setup-show")
+
+    assert result.ret == 0
+    expected = [
+        "1..1",
+        "ok 1 test_stream_silences_terminal_output.py::test_ok",
+    ]
+    if ENABLE_VERSION_13:
+        expected.insert(0, "TAP version 13")
+    assert result.stdout.lines == expected
+
+
 def test_combined(testdir, sample_test_file):
     """Tests are combined into a single output file."""
     testdir.runpytest_subprocess("--tap-combined")
