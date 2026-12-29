@@ -33,6 +33,13 @@ class TAPPlugin:
         self.log_passing_tests = config.option.tap_log_passing_tests
 
     @pytest.hookimpl()
+    def pytest_collectreport(self, report: pytest.CollectReport):
+        """Show collection failures when the terminal reporter is disabled."""
+        if self._tracker.streaming and report.failed:
+            lines = report.longreprtext.splitlines(keepends=True)
+            print(format_as_diagnostics(lines), file=self._tracker.stream)
+
+    @pytest.hookimpl()
     def pytest_runtestloop(self, session):
         """Output the plan line first."""
         option = session.config.option

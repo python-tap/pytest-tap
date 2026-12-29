@@ -36,6 +36,17 @@ def test_stream_simple_flag(testdir, sample_test_file):
     )
 
 
+def test_stream_collection_exception(testdir):
+    """Collection errors appear as TAP diagnostics without adding test results."""
+    testdir.makepyfile("raise RuntimeError('collection failed')")
+
+    result = testdir.runpytest_subprocess("--tap")
+
+    assert result.ret != 0
+    result.stdout.fnmatch_lines(["# *RuntimeError: collection failed*", "1..0"])
+    result.stdout.no_fnmatch_line("not ok *")
+
+
 def test_combined(testdir, sample_test_file):
     """Tests are combined into a single output file."""
     testdir.runpytest_subprocess("--tap-combined")
