@@ -22,7 +22,14 @@ class TAPPlugin:
         if self._tracker.streaming:
             reporter = config.pluginmanager.getplugin("terminalreporter")
             if reporter:
+                # Pytest still needs the writer to format failed comparisons
+                # after we remove the reporter. Keep it silent for --setup-show.
+                writer = config.get_terminal_writer()
                 config.pluginmanager.unregister(reporter)
+                patch = pytest.MonkeyPatch()
+                patch.setattr(writer, "write", lambda *args, **kwargs: None)
+                patch.setattr(config, "get_terminal_writer", lambda: writer)
+                config.add_cleanup(patch.undo)
             # A common pytest pattern is to use test functions without classes.
             # The header looks really dumb for that pattern because it puts
             # out a lot of line noise since every function gets its own header.
