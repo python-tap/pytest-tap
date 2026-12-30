@@ -31,6 +31,7 @@ class TAPPlugin:
 
         self.show_capture = config.option.showcapture
         self.log_passing_tests = config.option.tap_log_passing_tests
+        self.xfail_ok = config.option.tap_xfail_ok
 
     @pytest.hookimpl()
     def pytest_runtestloop(self, session):
@@ -72,7 +73,10 @@ class TAPPlugin:
 
             if report.skipped:
                 directive = f"TODO expected failure{reason}"
-                self._tracker.add_not_ok(testcase, description, directive=directive)
+                if self.xfail_ok:
+                    self._tracker.add_ok(testcase, description, directive=directive)
+                else:
+                    self._tracker.add_not_ok(testcase, description, directive=directive)
             elif report.passed:
                 directive = f"TODO unexpected success{reason}"
                 self._tracker.add_ok(testcase, description, directive=directive)
@@ -162,6 +166,12 @@ def pytest_addoption(parser):
         default=False,
         action="store_true",
         help="Capture log information for passing tests to TAP report",
+    )
+    group.addoption(
+        "--tap-xfail-ok",
+        default=False,
+        action="store_true",
+        help="Count expected failures (xfail) as ok in TAP output.",
     )
 
 
