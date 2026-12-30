@@ -245,3 +245,34 @@ def test_setup_failure(testdir):
     result.stdout.fnmatch_lines(
         ["1..1", "not ok 1 test_setup_failure.py::test_with_bad_fixture"]
     )
+
+
+def test_xfail_ok(testdir):
+    """Expected failures are counted as ok when --tap-xfail-ok is set."""
+    testdir.makepyfile(
+        """
+        import pytest
+
+        @pytest.mark.xfail(strict=False, reason='a reason')
+        def test_expected_failure():
+            assert False
+
+        @pytest.mark.xfail(strict=True, reason='a reason')
+        def test_strict_unexpected_success():
+            assert True
+
+        def test_real_failure():
+            assert False
+    """
+    )
+    result = testdir.runpytest_subprocess("--tap", "--tap-xfail-ok")
+
+    result.stdout.fnmatch_lines(
+        [
+            "ok 1 test_xfail_ok.py::test_expected_failure "
+            "# TODO expected failure: a reason",
+            "not ok 2 test_xfail_ok.py::test_strict_unexpected_success "
+            "# unexpected success: [XPASS(strict)] a reason",
+            "not ok 3 test_xfail_ok.py::test_real_failure",
+        ]
+    )
